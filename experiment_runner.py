@@ -16,8 +16,9 @@ import subprocess
 import sys
 
 from clustercontrast.aerial_merge import (
-    add_aerial_merge_arguments, aerial_merge_cli_args,
-    aerial_merge_log_suffix, validate_aerial_merge_args)
+    add_aerial_merge_arguments, add_hard_memory_arguments, aerial_merge_cli_args,
+    aerial_merge_log_suffix, hard_memory_cli_args, hard_memory_log_suffix,
+    validate_aerial_merge_args, validate_hard_memory_args)
 from clustercontrast.utils.data.resolution_augment import (
     add_resolution_augment_arguments, append_resolution_log_suffix,
     resolution_log_suffix, validate_resolution_augment_args)
@@ -209,6 +210,7 @@ def build_parser():
     parser.add_argument("--bridge-topk", type=int, default=10)
     parser.add_argument("--bridge-ratio", type=float, default=0.50)
     add_aerial_merge_arguments(parser)
+    add_hard_memory_arguments(parser)
     parser.add_argument(
         "--bgm-fallback", choices=("pclhd", "nearest"), default="pclhd")
     parser.add_argument("--cross-retain-start", type=float, default=0.4)
@@ -335,7 +337,7 @@ def default_log_names(args, spec=None):
         "{}_s1_d{}{}{}_channel_off_seed{}".format(
             prefix, d_flag, agva_tag, aspect_tag, args.seed))
     fallback_suffix = "_nnfb" if args.bgm_fallback == "nearest" else ""
-    merge_suffix = aerial_merge_log_suffix(args)
+    merge_suffix = aerial_merge_log_suffix(args) + hard_memory_log_suffix(args)
     if spec.get("confident_cross", False):
         stage2 = args.stage2_log_name or (
             "{}_{}_d{}{}{}_cr{}-{}r{}{}{}_channel_off_s2_seed{}".format(
@@ -554,6 +556,7 @@ def build_stage2_command(args, checkpoint, stage1_log_name=None,
         if args.log_gt_match_accuracy:
             command.append("--log-gt-match-accuracy")
         command += aerial_merge_cli_args(args)
+        command += hard_memory_cli_args(args)
         command += _resolution_args(args)
         command += _aspect_jitter_args(args, 2)
         if args.eps_all is not None:
@@ -653,6 +656,7 @@ def checkpoint_path(args, stage1_log_name):
 def validate_args(args):
     resolve_dataset_paths(args)
     spec = get_experiment_spec(args.experiment)
+    validate_hard_memory_args(args, supports_bridge=spec.get("bridge", False))
     validate_aerial_merge_args(
         args, supports_bridge=spec.get("bridge", False),
         bridge_ratio=1.0 if spec.get("confident_cross", False) else args.bridge_ratio)
@@ -824,6 +828,10 @@ def _print_config(args, spec, stage1_log_name, stage2_log_name):
         print("Bridge ratio (within each cluster): {}".format(
             effective_bridge_ratio))
         print("BGM fallback: {}".format(args.bgm_fallback))
+        if args.aerial_merge_fn_mask:
+            print("Aerial sibling false-negative masking: enabled")
+        if args.hard_update_rank_ratio != 0.0:
+            print("Hard update rank ratio: {:g}".format(args.hard_update_rank_ratio))
         if args.aerial_merge != "off":
             print("Aerial merge (Stage 2): mode={}, tau={:g}, lambda={:g}"
                   .format(args.aerial_merge, args.aerial_merge_tau,

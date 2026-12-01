@@ -22,8 +22,9 @@ if ROOT not in sys.path:
 from experiment_runner import (
     DEFAULT_EPS, dataset_default_paths, eps_log_suffix, get_experiment_spec)
 from clustercontrast.aerial_merge import (
-    add_aerial_merge_arguments, aerial_merge_cli_args,
-    validate_aerial_merge_args)
+    add_aerial_merge_arguments, add_hard_memory_arguments,
+    aerial_merge_cli_args, hard_memory_cli_args,
+    validate_aerial_merge_args, validate_hard_memory_args)
 
 DEFAULT_EXPERIMENTS = ("baseline", "dynamic", "three_domain", "full")
 ALL_EXPERIMENTS = DEFAULT_EXPERIMENTS + (
@@ -79,6 +80,7 @@ def build_parser():
     parser.add_argument("--bridge-topk", type=int, default=10)
     parser.add_argument("--bridge-ratio", type=float, default=0.50)
     add_aerial_merge_arguments(parser)
+    add_hard_memory_arguments(parser)
     parser.add_argument(
         "--bgm-fallback", choices=("pclhd", "nearest"), default="pclhd")
     parser.add_argument("--cross-retain-start", type=float, default=0.4)
@@ -161,8 +163,10 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     selected = list(dict.fromkeys(args.experiments))
     specs = [get_experiment_spec(name) for name in selected]
+    supports_bridge = all(spec.get("bridge", False) for spec in specs)
+    validate_hard_memory_args(args, supports_bridge=supports_bridge)
     validate_aerial_merge_args(
-        args, supports_bridge=all(spec.get("bridge", False) for spec in specs),
+        args, supports_bridge=supports_bridge,
         bridge_ratio=1.0 if all(spec.get("confident_cross", False)
                                 for spec in specs) else args.bridge_ratio)
     env = os.environ.copy()
@@ -225,6 +229,7 @@ def main(argv=None):
                 "--dump-cluster-dist-epoch",
                 str(args.dump_cluster_dist_epoch)]
         command += aerial_merge_cli_args(args)
+        command += hard_memory_cli_args(args)
         run(command, env, args.dry_run)
     return 0
 

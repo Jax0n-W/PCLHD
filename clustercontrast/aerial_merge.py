@@ -42,6 +42,46 @@ def aerial_merge_association_only(args):
             and getattr(args, "aerial_merge_scope", "labels") == "association")
 
 
+def add_hard_memory_arguments(parser):
+    parser.add_argument(
+        "--aerial-merge-fn-mask", action="store_true",
+        help="exclude sibling fragments from the aerial CMhard denominator")
+    parser.add_argument(
+        "--hard-update-rank-ratio", type=float, default=0.0,
+        help="ascending similarity rank for the CMhard hard-prototype update")
+
+
+def validate_hard_memory_args(args, supports_bridge=True):
+    ratio = getattr(args, "hard_update_rank_ratio", 0.0)
+    if not 0.0 <= ratio <= 1.0:
+        raise ValueError("--hard-update-rank-ratio must be in [0, 1]")
+    mask = getattr(args, "aerial_merge_fn_mask", False)
+    if mask and not (args.aerial_merge == "threshold"
+                     and aerial_merge_association_only(args)):
+        raise ValueError("--aerial-merge-fn-mask requires --aerial-merge "
+                         "threshold and --aerial-merge-scope association")
+    if (mask or ratio != 0.0) and not supports_bridge:
+        raise ValueError("hard memory options require a bridge-engine experiment")
+
+
+def hard_memory_cli_args(args):
+    command = []
+    if getattr(args, "aerial_merge_fn_mask", False):
+        command.append("--aerial-merge-fn-mask")
+    ratio = getattr(args, "hard_update_rank_ratio", 0.0)
+    if ratio != 0.0:
+        command += ["--hard-update-rank-ratio", str(ratio)]
+    return command
+
+
+def hard_memory_log_suffix(args):
+    suffix = "fn" if getattr(args, "aerial_merge_fn_mask", False) else ""
+    ratio = getattr(args, "hard_update_rank_ratio", 0.0)
+    if ratio != 0.0:
+        suffix += "_hr{:g}".format(ratio)
+    return suffix
+
+
 def validate_aerial_merge_args(args, supports_bridge=True, *, bridge_ratio=None):
     if args.aerial_merge != "off" and not supports_bridge:
         raise ValueError(

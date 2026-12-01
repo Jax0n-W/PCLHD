@@ -22,9 +22,10 @@ from torch.backends import cudnn
 
 from ChannelAug import ChannelRandomErasing
 from clustercontrast.aerial_merge import (
-    add_aerial_merge_arguments, aerial_merge_association_only, fragment_groups,
+    add_aerial_merge_arguments, add_hard_memory_arguments,
+    aerial_merge_association_only, fragment_groups,
     merge_aerial_clusters, merge_gt_stats, translate_group_mappings,
-    validate_aerial_merge_args)
+    validate_aerial_merge_args, validate_hard_memory_args)
 from clustercontrast.bridge_matching import (
     BGM_FALLBACK_MODES, BRIDGE_SCORE_MODES, CROSS_CONFIDENCE_MODES,
     bridge_centers, bridge_scores, bridge_selection_stats,
@@ -32,9 +33,10 @@ from clustercontrast.bridge_matching import (
     matching_difference_stats, pclhd_bgm, retain_mapping_by_confidence,
     select_near_members)
 from clustercontrast.models.cm import ClusterMemory
+from clustercontrast.models.cm_fnmask import SiblingMaskedClusterMemory
 from clustercontrast.three_domain import (
     build_bidirectional_bgm, generate_cluster_features, generate_joint_cluster_features,
-    joint_cross_modal_flags)
+    generate_random_features, joint_cross_modal_flags)
 from clustercontrast.trainers_no_ema_loss import \
     ClusterContrastTrainer_PCLMP_NoEMALoss
 from clustercontrast.trainers_confident_cross import \
@@ -93,6 +95,7 @@ def _resolve_project_path(path):
 
 
 def _validate_args(args):
+    validate_hard_memory_args(args)
     validate_aerial_merge_args(args)
     if args.channel_adap_gray != "off":
         raise ValueError("Channel augmentation is fixed off in this release")
@@ -225,6 +228,38 @@ def _stage2_trainer_class(args):
     if args.confident_cross or aerial_merge_association_only(args):
         return ClusterContrastTrainer_PCLMP_ConfidentCross
     return ClusterContrastTrainer_PCLMP_NoEMALoss
+
+
+def _create_hard_memory_masked(model, args, labels, features, ema_features):
+    num_clusters = len(set(labels)) - (1 if -1 in labels else 0)
+    centers = generate_cluster_features(labels, features)
+    samples = generate_random_features(
+        labels, ema_features, num_clusters, args.num_instances)
+    memory = SiblingMaskedClusterMemory(
+        model.module.num_features, num_clusters, temp=args.temp,
+        momentum=args.momentum, mode="CMhard", smooth=args.smooth,
+        num_instances=args.num_instances,
+        hard_update_rank_ratio=args.hard_update_rank_ratio).cuda()
+    memory.features = F.normalize(centers.repeat(2, 1), dim=1).cuda()
+    memory.features_ema = F.normalize(samples, dim=1).cuda()
+    return memory, centers, num_clusters
+
+
+def _configure_aerial_fn_mask(memory, group_of, labels, num_aerial, epoch):
+    num_groups = num_fragments = num_images = 0
+    if group_of:
+        groups = [group_of[index] for index in range(num_aerial)]
+        memory.set_sibling_groups(groups)
+        group_sizes = np.bincount(groups)
+        multiple = group_sizes >= 2
+        siblings = multiple[groups]
+        num_groups = int(multiple.sum())
+        num_fragments = int(siblings.sum())
+        num_images = int(siblings[labels[labels != -1]].sum())
+    fraction = num_images / len(labels) if len(labels) else 0.0
+    print("Aerial FN mask epoch {}: groups>=2={}, fragments_in_groups={}, "
+          "images_in_groups={} ({:.1%})".format(
+              epoch, num_groups, num_fragments, num_images, fraction))
 
 
 def main_worker_stage2(args):
@@ -364,10 +399,19 @@ def main_worker_stage2(args):
                           gt["pair_precision"], gt["merged_pairs"],
                           gt["bcubed_before"]["f"], gt["bcubed_after"]["f"]))
 
-        memory_aerial, centers_aerial, num_aerial = _create_hard_memory(
+        ranked_update = args.hard_update_rank_ratio != 0.0
+        ground_memory_builder = (_create_hard_memory_masked if ranked_update
+                                 else _create_hard_memory)
+        aerial_memory_builder = (
+            _create_hard_memory_masked if args.aerial_merge_fn_mask and group_of
+            else ground_memory_builder)
+        memory_aerial, centers_aerial, num_aerial = aerial_memory_builder(
             model, args, labels_aerial, features_aerial,
             features_aerial_ema)
-        memory_ground, centers_ground, num_ground = _create_hard_memory(
+        if args.aerial_merge_fn_mask:
+            _configure_aerial_fn_mask(
+                memory_aerial, group_of, labels_aerial, num_aerial, epoch)
+        memory_ground, centers_ground, num_ground = ground_memory_builder(
             model, args, labels_ground, features_ground,
             features_ground_ema)
         modality_is_aerial = ([False] * len(ground_train)
@@ -651,6 +695,7 @@ def build_parser():
     parser.add_argument("--bridge-topk", type=int, default=10)
     parser.add_argument("--bridge-ratio", type=float, default=0.5)
     add_aerial_merge_arguments(parser)
+    add_hard_memory_arguments(parser)
     parser.add_argument(
         "--bgm-fallback", choices=BGM_FALLBACK_MODES, default="pclhd")
     parser.add_argument("--confident-cross", action="store_true")
