@@ -830,6 +830,8 @@ def _print_config(args, spec, stage1_log_name, stage2_log_name):
         print("BGM fallback: {}".format(args.bgm_fallback))
         if args.aerial_merge_fn_mask:
             print("Aerial sibling false-negative masking: enabled")
+            if args.fn_mask_freeze_epoch >= 0:
+                print("Aerial FN mask freeze epoch: {}".format(args.fn_mask_freeze_epoch))
         if args.hard_update_rank_ratio != 0.0:
             print("Hard update rank ratio: {:g}".format(args.hard_update_rank_ratio))
         if args.aerial_merge != "off":

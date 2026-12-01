@@ -2,7 +2,7 @@ import contextlib
 import io
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 import torch
@@ -10,6 +10,7 @@ from torch.nn import functional as F
 
 import _train_agreid_bridge_engine as engine
 import experiment_runner as runner
+from clustercontrast.aerial_merge import freeze_sibling_groups, frozen_sibling_groups
 from clustercontrast.models.cm import ClusterMemory, cm_hybrid
 from clustercontrast.models.cm_fnmask import (
     SiblingMaskedClusterMemory, cm_hybrid_ranked)
@@ -156,6 +157,70 @@ class RankedHardUpdateTests(unittest.TestCase):
         self.assertTrue(torch.allclose(features[1], inputs[2]))
 
 
+class FrozenSiblingGroupsTests(unittest.TestCase):
+    def test_minus_one_uses_the_legacy_assignment_and_log(self):
+        labels = np.array([0, 1, 1, 2, -1])
+        groups = {2: 1, 0: 3, 1: 3}
+        legacy, default = Mock(), Mock()
+        legacy_log, default_log = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(legacy_log):
+            engine._configure_aerial_fn_mask(legacy, groups, labels, 3, 2)
+        with contextlib.redirect_stdout(default_log):
+            frozen = engine._configure_epoch_aerial_fn_mask(
+                default, groups, labels, 3, 2, -1, None)
+        default.set_sibling_groups.assert_called_once_with([3, 3, 1])
+        self.assertEqual(default.mock_calls, legacy.mock_calls)
+        self.assertEqual(default_log.getvalue(), legacy_log.getvalue())
+        self.assertIsNone(frozen)
+
+    def test_freezes_by_image_and_keeps_only_eligible_current_siblings(self):
+        labels = np.array([0, 0, 1, 1, 2, 2, -1])
+        initial = {0: 7, 1: 7, 2: 8}
+        frozen = freeze_sibling_groups(labels, initial)
+        np.testing.assert_array_equal(frozen, [7, 7, 7, 7, -1, -1, -1])
+        renumbered = np.array([2, 2, 0, 0, 1, 1, -1])
+        current = {2: 4, 1: 4, 0: 4}
+        mask_groups = frozen_sibling_groups(renumbered, current, frozen)
+        self.assertEqual(mask_groups[0], mask_groups[2])
+        self.assertNotEqual(mask_groups[0], mask_groups[1])
+        current[2] = 5
+        mask_groups = frozen_sibling_groups(renumbered, current, frozen)
+        self.assertEqual(len(set(mask_groups.values())), 3)
+
+    def test_majority_uses_all_fragment_images_and_accepts_exactly_half(self):
+        labels = [0, 0, 0, 1, 1, 2, 2, 3, 3]
+        frozen = [7, -1, -1, 7, -1, 7, 7, 9, 9]
+        groups = frozen_sibling_groups(labels, dict.fromkeys(range(4), 8), frozen)
+        self.assertEqual(groups[1], groups[2])
+        self.assertEqual(len({groups[0], groups[1], groups[3]}), 3)
+
+    def test_freeze_epoch_transition_and_gt_counts(self):
+        labels = np.array([0, 0, 1, 1, 2, 2, -1])
+        initial = {0: 7, 1: 7, 2: 8}
+        memory = Mock()
+        output = io.StringIO()
+        names = ["P{:04d}T00001A0C0F{}.jpg".format(pid, index)
+                 for index, pid in enumerate([1, 1, 1, 1, 2, 2])] + ["outlier.jpg"]
+        with contextlib.redirect_stdout(output):
+            frozen = engine._configure_epoch_aerial_fn_mask(
+                memory, initial, labels, 3, 0, 1, None)
+            self.assertIsNone(frozen)
+            np.testing.assert_array_equal(
+                memory.set_sibling_groups.call_args.args[0], [7, 7, 8])
+            frozen = engine._configure_epoch_aerial_fn_mask(
+                memory, initial, labels, 3, 1, 1, frozen)
+            persisted = engine._configure_epoch_aerial_fn_mask(
+                memory, {0: 4, 1: 4, 2: 4}, np.array([2, 2, 0, 0, 1, 1, -1]),
+                3, 2, 1, frozen, names=names)
+        self.assertIs(persisted, frozen)
+        np.testing.assert_array_equal(
+            memory.set_sibling_groups.call_args.args[0], [0, 1, 0])
+        self.assertIn("Aerial FN mask (frozen@1) epoch 2: masked_groups=1, "
+                      "fragments=2, images=4 (57.1%)", output.getvalue())
+        self.assertIn("[GT FN mask] pair_precision=1.000000, masked_pairs=1",
+                      output.getvalue())
+
+
 class HardMemoryRunnerTests(unittest.TestCase):
     fn_args = [
         "--aerial-merge", "threshold", "--aerial-merge-scope", "association",
@@ -203,6 +268,52 @@ class HardMemoryRunnerTests(unittest.TestCase):
         for flag in ("--aerial-merge-fn-mask", "--hard-update-rank-ratio"):
             self.assertNotIn(flag, stage1)
             self.assertIn(flag, stage2)
+
+    def test_runner_freeze_name_passthrough_and_default(self):
+        base = ["--experiment", "bridge", "--bgm-fallback", "nearest",
+                "--eps", "0.6", "--dry-run"] + self.fn_args
+        parser = runner.build_parser()
+        default = parser.parse_args(base)
+        explicit_default = parser.parse_args(base + ["--fn-mask-freeze-epoch", "-1"])
+        legacy_name = "agreid_dt_bridge_d0_b1_nnfb_am0.7asfn_channel_off_s2_seed1_eps0.6"
+        self.assertEqual(default.fn_mask_freeze_epoch, -1)
+        self.assertEqual(runner.default_log_names(default)[1], legacy_name)
+        self.assertEqual(runner.default_log_names(default),
+                         runner.default_log_names(explicit_default))
+        legacy_command = runner.build_stage2_command(default, "X")
+        self.assertEqual(legacy_command,
+                         runner.build_stage2_command(explicit_default, "X"))
+        self.assertNotIn("--fn-mask-freeze-epoch", legacy_command)
+
+        freeze = ["--fn-mask-freeze-epoch", "0"]
+        args = parser.parse_args(base + freeze)
+        runner.validate_args(args)
+        self.assertEqual(runner.default_log_names(args)[1],
+                         "agreid_dt_bridge_d0_b1_nnfb_am0.7asfnf0_channel_off_s2_seed1_eps0.6")
+        self.assertNotIn(freeze[0], runner.build_stage1_command(args))
+        stage2 = runner.build_stage2_command(args, "X")
+        self.assertEqual(stage2[stage2.index(freeze[0]) + 1], "0")
+        engine_args = engine.build_parser().parse_args(stage2[2:])
+        engine._validate_args(engine_args)
+        self.assertEqual(engine_args.fn_mask_freeze_epoch, 0)
+        with patch.object(batch_runner, "run") as run:
+            batch_runner.main(["--experiments", "bridge", "--dry-run"]
+                              + self.fn_args + freeze)
+        stage1, stage2 = (call.args[0] for call in run.call_args_list)
+        self.assertNotIn(freeze[0], stage1)
+        self.assertEqual(stage2[stage2.index(freeze[0]) + 1], "0")
+
+    def test_freeze_validation_rejects_invalid_values_and_missing_mask(self):
+        runner_parser = runner.build_parser()
+        engine_parser = engine.build_parser()
+        for parser, validate, base in (
+                (runner_parser, runner.validate_args, ["--experiment", "bridge", "--dry-run"]),
+                (engine_parser, engine._validate_args, ["--stage1-checkpoint", "X"])):
+            with self.assertRaisesRegex(ValueError, "requires --aerial-merge-fn-mask"):
+                validate(parser.parse_args(base + ["--fn-mask-freeze-epoch", "0"]))
+            with self.assertRaisesRegex(ValueError, "must be >= -1"):
+                validate(parser.parse_args(base + self.fn_args
+                                           + ["--fn-mask-freeze-epoch", "-2"]))
 
 
 if __name__ == "__main__":

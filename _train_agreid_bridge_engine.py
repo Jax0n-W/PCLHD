@@ -23,7 +23,8 @@ from torch.backends import cudnn
 from ChannelAug import ChannelRandomErasing
 from clustercontrast.aerial_merge import (
     add_aerial_merge_arguments, add_hard_memory_arguments,
-    aerial_merge_association_only, fragment_groups,
+    aerial_merge_association_only, fragment_groups, freeze_sibling_groups,
+    frozen_sibling_groups,
     merge_aerial_clusters, merge_gt_stats, translate_group_mappings,
     validate_aerial_merge_args, validate_hard_memory_args)
 from clustercontrast.bridge_matching import (
@@ -262,6 +263,42 @@ def _configure_aerial_fn_mask(memory, group_of, labels, num_aerial, epoch):
               epoch, num_groups, num_fragments, num_images, fraction))
 
 
+def _configure_epoch_aerial_fn_mask(memory, group_of, labels, num_aerial,
+                                    epoch, freeze_epoch, frozen, names=None):
+    if freeze_epoch == -1:
+        _configure_aerial_fn_mask(memory, group_of, labels, num_aerial, epoch)
+        return frozen
+
+    group_of = group_of or {}
+    if epoch == freeze_epoch:
+        frozen = freeze_sibling_groups(labels, group_of)
+    mask_groups = (group_of if frozen is None
+                   else frozen_sibling_groups(labels, group_of, frozen))
+    num_groups = num_fragments = num_images = 0
+    valid = labels != -1
+    if mask_groups:
+        groups = np.array([mask_groups[index] for index in range(num_aerial)],
+                          dtype=np.int64)
+        memory.set_sibling_groups(groups)
+        multiple = np.bincount(groups) >= 2
+        siblings = multiple[groups]
+        num_groups = int(multiple.sum())
+        num_fragments = int(siblings.sum())
+        num_images = int(siblings[labels[valid]].sum())
+    fraction = num_images / len(labels) if len(labels) else 0.0
+    print("Aerial FN mask (frozen@{}) epoch {}: masked_groups={}, fragments={}, "
+          "images={} ({:.1%})".format(
+              freeze_epoch, epoch, num_groups, num_fragments, num_images, fraction))
+    if names is not None:
+        image_groups = np.full(labels.shape, -1, dtype=np.int64)
+        if mask_groups:
+            image_groups[valid] = groups[labels[valid]]
+        gt = merge_gt_stats(labels, image_groups, names)
+        print("[GT FN mask] pair_precision={:.6f}, masked_pairs={}".format(
+            gt["pair_precision"], gt["merged_pairs"]))
+    return frozen
+
+
 def main_worker_stage2(args):
     _require_baseline()
     start_time = time.monotonic()
@@ -321,6 +358,8 @@ def main_worker_stage2(args):
     best_map = 0.0
     best_epoch = -1
     iters = args.iters if args.iters > 0 else None
+    freeze_epoch = args.fn_mask_freeze_epoch
+    frozen = None
 
     for epoch in range(args.epochs):
         reset_resolution_stats(resolution_augmenters)
@@ -409,8 +448,11 @@ def main_worker_stage2(args):
             model, args, labels_aerial, features_aerial,
             features_aerial_ema)
         if args.aerial_merge_fn_mask:
-            _configure_aerial_fn_mask(
-                memory_aerial, group_of, labels_aerial, num_aerial, epoch)
+            names = ([sample[0] for sample in aerial_train]
+                     if freeze_epoch >= 0 and args.log_gt_match_accuracy else None)
+            frozen = _configure_epoch_aerial_fn_mask(
+                memory_aerial, group_of, labels_aerial, num_aerial,
+                epoch, freeze_epoch, frozen, names=names)
         memory_ground, centers_ground, num_ground = ground_memory_builder(
             model, args, labels_ground, features_ground,
             features_ground_ema)

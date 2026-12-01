@@ -47,6 +47,9 @@ def add_hard_memory_arguments(parser):
         "--aerial-merge-fn-mask", action="store_true",
         help="exclude sibling fragments from the aerial CMhard denominator")
     parser.add_argument(
+        "--fn-mask-freeze-epoch", type=int, default=-1,
+        help="zero-based epoch to freeze sibling membership; -1 uses current groups")
+    parser.add_argument(
         "--hard-update-rank-ratio", type=float, default=0.0,
         help="ascending similarity rank for the CMhard hard-prototype update")
 
@@ -56,6 +59,11 @@ def validate_hard_memory_args(args, supports_bridge=True):
     if not 0.0 <= ratio <= 1.0:
         raise ValueError("--hard-update-rank-ratio must be in [0, 1]")
     mask = getattr(args, "aerial_merge_fn_mask", False)
+    freeze_epoch = getattr(args, "fn_mask_freeze_epoch", -1)
+    if freeze_epoch < -1:
+        raise ValueError("--fn-mask-freeze-epoch must be >= -1")
+    if freeze_epoch >= 0 and not mask:
+        raise ValueError("--fn-mask-freeze-epoch requires --aerial-merge-fn-mask")
     if mask and not (args.aerial_merge == "threshold"
                      and aerial_merge_association_only(args)):
         raise ValueError("--aerial-merge-fn-mask requires --aerial-merge "
@@ -68,6 +76,9 @@ def hard_memory_cli_args(args):
     command = []
     if getattr(args, "aerial_merge_fn_mask", False):
         command.append("--aerial-merge-fn-mask")
+        freeze_epoch = getattr(args, "fn_mask_freeze_epoch", -1)
+        if freeze_epoch >= 0:
+            command += ["--fn-mask-freeze-epoch", str(freeze_epoch)]
     ratio = getattr(args, "hard_update_rank_ratio", 0.0)
     if ratio != 0.0:
         command += ["--hard-update-rank-ratio", str(ratio)]
@@ -76,6 +87,9 @@ def hard_memory_cli_args(args):
 
 def hard_memory_log_suffix(args):
     suffix = "fn" if getattr(args, "aerial_merge_fn_mask", False) else ""
+    freeze_epoch = getattr(args, "fn_mask_freeze_epoch", -1)
+    if suffix and freeze_epoch >= 0:
+        suffix += "f{}".format(freeze_epoch)
     ratio = getattr(args, "hard_update_rank_ratio", 0.0)
     if ratio != 0.0:
         suffix += "_hr{:g}".format(ratio)
@@ -202,6 +216,44 @@ def fragment_groups(fragment_labels, merged_labels):
     return {int(fragment): int(group)
             for fragment, group in zip(fragment_labels, merged_labels)
             if fragment != -1}
+
+
+def freeze_sibling_groups(labels, group_of):
+    """Record the sibling group per image, omitting singletons and outliers."""
+    group_sizes = Counter(group_of.values())
+    return np.fromiter(
+        (group_of[fragment]
+         if fragment != -1 and group_sizes[group_of[fragment]] >= 2 else -1
+         for fragment in labels),
+        dtype=np.int64, count=len(labels))
+
+
+def frozen_sibling_groups(labels, group_of, frozen):
+    """Assign mask groups using current groups and per-image frozen votes."""
+    if len(labels) != len(frozen):
+        raise ValueError("frozen groups and current labels must have the same length")
+    counts = Counter()
+    votes = defaultdict(Counter)
+    for fragment, frozen_group in zip(labels, frozen):
+        if fragment == -1:
+            continue
+        counts[fragment] += 1
+        if frozen_group != -1:
+            votes[fragment][frozen_group] += 1
+
+    mask_group_ids = {}
+    mask_groups = {}
+    for fragment in sorted(group_of):
+        # A singleton key cannot collide with (current_group, frozen_group).
+        key = (fragment,)
+        fragment_votes = votes.get(fragment)
+        if fragment_votes:
+            dominant = min(fragment_votes,
+                           key=lambda group: (-fragment_votes[group], group))
+            if 2 * fragment_votes[dominant] >= counts[fragment]:
+                key = (group_of[fragment], dominant)
+        mask_groups[fragment] = mask_group_ids.setdefault(key, len(mask_group_ids))
+    return mask_groups
 
 
 @torch.no_grad()
