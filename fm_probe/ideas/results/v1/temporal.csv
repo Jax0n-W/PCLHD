@@ -1,0 +1,7 @@
+view,frame_gap,images,parsed_frames,camera_session_groups,candidate_image_pairs,same_id_image_pairs,same_id_ratio,candidate_cross_cluster_image_pairs,candidate_unique_cluster_pairs,same_id_cross_cluster_image_pairs,same_id_unique_B0_cluster_pairs,same_id_unique_B1_cluster_pairs
+aerial,1,8154,8154,4,0,0,,0,0,0,0,0
+aerial,5,8154,8154,4,5,1,0.2,4,4,0,0,0
+aerial,10,8154,8154,4,5,1,0.2,4,4,0,0,0
+ground,1,3400,3400,4,0,0,,0,0,0,0,0
+ground,5,3400,3400,4,0,0,,0,0,0,0,0
+ground,10,3400,3400,4,0,0,,0,0,0,0,0

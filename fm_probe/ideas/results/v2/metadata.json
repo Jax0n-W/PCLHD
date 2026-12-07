@@ -1,0 +1,60 @@
+{
+  "dataset": "v2",
+  "scheme_a_commit": "24cb5796cdf46032674ccae69a964f1bdfd26530",
+  "main_merge_commit": "94c57d6358c738805f49e0b06953fb1bb26326ca",
+  "original_clusters": {
+    "aerial": 732,
+    "ground": 1015
+  },
+  "aerial_merge": {
+    "clusters_before": 732,
+    "clusters_after": 643,
+    "merges": 89,
+    "merged_groups": 37,
+    "largest_group": 18
+  },
+  "camera_audit": {
+    "aerial": {
+      "images": 21217,
+      "height_prefixed_camera_fields": 21217
+    },
+    "ground": {
+      "images": 30313,
+      "height_prefixed_camera_fields": 30313
+    }
+  },
+  "schp_masks": "/root/autodl-tmp/wjj/dataset/AG-ReID.v2_SCHP/train_all",
+  "histograms": {
+    "aerial": {
+      "mask_count": 21217,
+      "empty_upper": 8,
+      "empty_lower": 8
+    },
+    "ground": {
+      "mask_count": 30313,
+      "empty_upper": 62,
+      "empty_lower": 62
+    }
+  },
+  "sinkhorn": {
+    "B0": {
+      "candidate_pairs": 14640,
+      "max_row_l1_residual": 7.248856127262115e-05,
+      "max_iterations": 15,
+      "batches_over_tolerance": 0
+    },
+    "B1": {
+      "candidate_pairs": 12860,
+      "max_row_l1_residual": 7.248856127262115e-05,
+      "max_iterations": 75,
+      "batches_over_tolerance": 0
+    }
+  },
+  "median_width_height": [
+    77,
+    169
+  ],
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "seconds": 119.55579787500028,
+  "f0_cache": "/root/autodl-tmp/wjj/fm-probe-runtime/cache/v2/e233a173c93a9eac34c1"
+}
