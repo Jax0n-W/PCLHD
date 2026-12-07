@@ -1,0 +1,5 @@
+dataset,feature_stage,benchmark,checkpoint_epoch,aerial_clusters,ground_clusters,aerial_images,clustered_aerial_images,eligible_aerial_clusters,eligible_cluster_share,b_error_pairs,b_error_clusters,b_reverse_only_clusters,b_rank1,hard_correct_aerial_clusters,hard_aerial_cluster_accuracy,hard_aerial_matched_cluster_precision,hard_aerial_image_accuracy,hard_c1_pairs,hard_c1_correct,hard_c1_precision
+v1,F0,B0,0,262,114,8154,8100,165,0.6297709923664122,93,93,0,16,72,0.2748091603053435,0.2748091603053435,0.25042923718420407,262,72,0.2748091603053435
+v1,F0,B1,0,220,114,8154,8100,135,0.6136363636363636,73,73,0,14,62,0.2818181818181818,0.2818181818181818,0.2332597498160412,220,62,0.2818181818181818
+v1,base_final,B0,50,147,33,8154,7828,46,0.3129251700680272,34,34,0,6,12,0.08163265306122448,0.08163265306122448,0.04795192543536914,147,12,0.08163265306122448
+v1,base_final,B1,50,1,33,8154,7828,0,0.0,0,0,0,0,0,0.0,0.0,0.03728231542801079,33,0,0.0
