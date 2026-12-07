@@ -1,0 +1,25 @@
+{
+  "dataset": "v2",
+  "f0_merge": {
+    "clusters_before": 732,
+    "clusters_after": 643,
+    "merges": 89,
+    "merged_groups": 37,
+    "largest_group": 18
+  },
+  "aerial_median_width_height": [
+    77,
+    169
+  ],
+  "same_epoch_test": {
+    "epoch": 29,
+    "protocol": "C2A",
+    "test_rank1": {
+      "base": 3.42,
+      "merge": 8.78
+    }
+  },
+  "extraction_workers": 4,
+  "device": "NVIDIA GeForce RTX 4090",
+  "seconds": 34.376693617003184
+}
