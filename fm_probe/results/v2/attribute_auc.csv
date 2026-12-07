@@ -1,0 +1,3 @@
+feature,input,positive_pairs,negative_pairs,auc
+F3,resize,2002436,20024360,0.5913400928955618
+F3,pad,2002436,20024360,0.6083793061960416

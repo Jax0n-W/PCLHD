@@ -1,0 +1,72 @@
+{
+  "dataset": "v1",
+  "baseline": "/root/autodl-tmp/wjj/replays/qzA_20261204-2149/baseline_v1",
+  "baseline_revision": "0bb227ad9bb5ec911f6a6449f48d5c07fe821b81",
+  "train_view": "/root/autodl-tmp/wjj/replays/qzA_20261204-2149/views/v1",
+  "train_counts": {
+    "aerial": 8154,
+    "ground": 3400
+  },
+  "checkpoint": "/root/autodl-tmp/wjj/replays/lab338_v1_seed1_20261204_qFp4FJ/replay_logs/agreid_s1/1/model_best.pth.tar",
+  "checkpoint_sha256": "acf7d03153756074cd14b5603bad4002d7c27866e6b3fd1353b192cdbd965a3a",
+  "attrs": "/root/autodl-tmp/wjj/dataset/AGreid_test/qut_attribute_v4_88_attributes.mat",
+  "python": "/root/autodl-tmp/wjj/envs/pclhd/bin/python",
+  "torch": "2.7.1+cu118",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "cuda_visible_devices": "0",
+  "models": {
+    "F1": [
+      "openai/clip-vit-base-patch16",
+      "57c216476eefef5ab752ec549e440a49ae4ae5f3"
+    ],
+    "F2": [
+      "facebook/dinov2-base",
+      "f9e44c814b77203eaa57a6bdbbd535f21ede1415"
+    ]
+  },
+  "prompts": {
+    "upper_color": [
+      "a photo of a person wearing a black upper-body garment",
+      "a photo of a person wearing a white upper-body garment",
+      "a photo of a person wearing a gray upper-body garment",
+      "a photo of a person wearing a red upper-body garment",
+      "a photo of a person wearing a blue upper-body garment",
+      "a photo of a person wearing a green upper-body garment",
+      "a photo of a person wearing a yellow upper-body garment",
+      "a photo of a person wearing a brown upper-body garment",
+      "a photo of a person wearing a pink upper-body garment",
+      "a photo of a person wearing a purple upper-body garment"
+    ],
+    "lower_color": [
+      "a photo of a person wearing a black lower-body garment",
+      "a photo of a person wearing a white lower-body garment",
+      "a photo of a person wearing a gray lower-body garment",
+      "a photo of a person wearing a red lower-body garment",
+      "a photo of a person wearing a blue lower-body garment",
+      "a photo of a person wearing a green lower-body garment",
+      "a photo of a person wearing a yellow lower-body garment",
+      "a photo of a person wearing a brown lower-body garment",
+      "a photo of a person wearing a pink lower-body garment",
+      "a photo of a person wearing a purple lower-body garment"
+    ],
+    "lower_type": [
+      "a photo of a person wearing long pants",
+      "a photo of a person wearing shorts",
+      "a photo of a person wearing a skirt"
+    ],
+    "sleeve_length": [
+      "a photo of a person wearing a garment with long sleeves",
+      "a photo of a person wearing a garment with short sleeves"
+    ],
+    "backpack": [
+      "a photo of a person wearing a backpack",
+      "a photo of a person without a backpack"
+    ],
+    "hat": [
+      "a photo of a person wearing a hat",
+      "a photo of a person without a hat"
+    ]
+  },
+  "seconds": 129.50067922000017,
+  "c2_inputs": null
+}

@@ -1,0 +1,12 @@
+# Additional packages installed outside the Scheme A conda environment.
+certifi==2026.11.20
+charset-normalizer==3.5.3
+huggingface-hub==0.29.3
+idna==3.21
+PyYAML==6.0.4
+regex==2026.9.29
+requests==2.34.2
+safetensors==0.5.3
+tokenizers==0.21.1
+transformers==4.49.0
+urllib3==2.8.0

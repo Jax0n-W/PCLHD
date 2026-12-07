@@ -1,0 +1,25 @@
+feature,input,view,attribute,images,joined,eligible,correct,accuracy,note
+F3,resize,aerial,upper_color,21217,21217,0,0,,no corresponding annotation field
+F3,resize,aerial,lower_color,21217,21217,0,0,,no corresponding annotation field
+F3,resize,aerial,lower_type,21217,21217,18926,8389,0.4432526682870126,jeans/leggings/pants mapped to long pants; other types outside prompt taxonomy
+F3,resize,aerial,sleeve_length,21217,21217,0,0,,no corresponding annotation field
+F3,resize,aerial,backpack,21217,21217,20592,10654,0.5173853923853924,unknown or occluded labels omitted
+F3,resize,aerial,hat,21217,21217,3286,1424,0.43335362142422396,unknown or occluded labels omitted
+F3,resize,ground,upper_color,30313,30313,0,0,,no corresponding annotation field
+F3,resize,ground,lower_color,30313,30313,0,0,,no corresponding annotation field
+F3,resize,ground,lower_type,30313,30313,26750,15762,0.5892336448598131,jeans/leggings/pants mapped to long pants; other types outside prompt taxonomy
+F3,resize,ground,sleeve_length,30313,30313,0,0,,no corresponding annotation field
+F3,resize,ground,backpack,30313,30313,28802,13853,0.48097354350392335,unknown or occluded labels omitted
+F3,resize,ground,hat,30313,30313,3600,1641,0.4558333333333333,unknown or occluded labels omitted
+F3,pad,aerial,upper_color,21217,21217,0,0,,no corresponding annotation field
+F3,pad,aerial,lower_color,21217,21217,0,0,,no corresponding annotation field
+F3,pad,aerial,lower_type,21217,21217,18926,6201,0.32764451019761176,jeans/leggings/pants mapped to long pants; other types outside prompt taxonomy
+F3,pad,aerial,sleeve_length,21217,21217,0,0,,no corresponding annotation field
+F3,pad,aerial,backpack,21217,21217,20592,10442,0.5070901320901321,unknown or occluded labels omitted
+F3,pad,aerial,hat,21217,21217,3286,1301,0.3959220937309799,unknown or occluded labels omitted
+F3,pad,ground,upper_color,30313,30313,0,0,,no corresponding annotation field
+F3,pad,ground,lower_color,30313,30313,0,0,,no corresponding annotation field
+F3,pad,ground,lower_type,30313,30313,26750,13841,0.5174205607476635,jeans/leggings/pants mapped to long pants; other types outside prompt taxonomy
+F3,pad,ground,sleeve_length,30313,30313,0,0,,no corresponding annotation field
+F3,pad,ground,backpack,30313,30313,28802,13545,0.4702798416776613,unknown or occluded labels omitted
+F3,pad,ground,hat,30313,30313,3600,1700,0.4722222222222222,unknown or occluded labels omitted
